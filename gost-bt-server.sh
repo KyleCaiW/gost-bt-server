@@ -7,6 +7,7 @@
 
 GOST_DIR="/usr/local/bin/gost"
 GOST_BIN="${GOST_DIR}/gost"
+VERSION_FILE="${GOST_DIR}/.version"
 FW_SCRIPT="${GOST_DIR}/gost-firewall.sh"
 SERVICE_FILE="/etc/systemd/system/gost.service"
 SYSCTL_FILE="/etc/sysctl.d/99-gost-bt.conf"
@@ -101,7 +102,7 @@ EOF
 }
 
 download_gost() {
-    local arch version api_url url raw_url tmp_tar version_json
+    local arch version api_url url raw_url tmp_tar version_json installed_version
     arch=$(get_arch)
     info "检测到系统架构: $arch，正在获取 Gost 最新版本信息..."
 
@@ -122,11 +123,23 @@ download_gost() {
             | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/' | head -n1)
     fi
 
-    if [ -z "$version" ]; then
+    installed_version=$(cat "$VERSION_FILE" 2>/dev/null || true)
+
+    if [ -n "$version" ]; then
+        info "获取到最新版本: v${version}"
+        # 已是最新版本则跳过下载
+        if [ -n "$installed_version" ] && [ "$installed_version" = "$version" ] && [ -x "$GOST_BIN" ]; then
+            info "已安装最新版本 v${version}，跳过下载。"
+            return 0
+        fi
+    else
+        # 无法联网查询版本时，保留已安装版本，避免反复下载
+        if [ -n "$installed_version" ] && [ -x "$GOST_BIN" ]; then
+            warn "无法获取最新版本信息，保留已安装的 v${installed_version}，跳过下载。"
+            return 0
+        fi
         warn "获取 GitHub 最新版本失败，将使用预设版本 v${FALLBACK_VERSION}"
         version="$FALLBACK_VERSION"
-    else
-        info "获取到最新版本: v${version}"
     fi
 
     raw_url="https://github.com/go-gost/gost/releases/download/v${version}/gost_${version}_linux_${arch}.tar.gz"
@@ -177,6 +190,7 @@ download_gost() {
         error "解压后未找到 $GOST_BIN"
     fi
     chmod +x "$GOST_BIN"
+    echo "$version" > "$VERSION_FILE"
     info "Gost v${version} 已安装至 $GOST_BIN"
 }
 
