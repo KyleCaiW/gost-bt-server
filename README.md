@@ -39,6 +39,9 @@ sudo bash gost-bt-server.sh
 | TUN 内部 UDP 端口 | 8421 |
 | 服务端虚拟 IP | 192.168.123.1 |
 | 客户端虚拟 IP | 192.168.123.2 |
+| 使用国内 GitHub 镜像下载 gost | N |
+
+选择 `y` 时通过 `https://gh-proxy.org/` 下载 gost（仅影响 gost 二进制及版本查询），默认直连 GitHub。
 
 脚本会自动下载 gost、开启 IP 转发、配置 iptables/firewalld/ufw，并注册 `gost` systemd 服务。
 

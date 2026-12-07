@@ -11,6 +11,9 @@ FW_SCRIPT="${GOST_DIR}/gost-firewall.sh"
 SERVICE_FILE="/etc/systemd/system/gost.service"
 SYSCTL_FILE="/etc/sysctl.d/99-gost-bt.conf"
 FALLBACK_VERSION="3.3.3"
+# 国内 GitHub 镜像（仅用于下载 gost 二进制）
+GH_PROXY="https://gh-proxy.org/"
+USE_MIRROR="N"
 
 # 颜色输出
 RED='\033[0;31m'
@@ -98,12 +101,26 @@ EOF
 }
 
 download_gost() {
-    local arch version url tmp_tar
+    local arch version api_url url raw_url tmp_tar version_json
     arch=$(get_arch)
     info "检测到系统架构: $arch，正在获取 Gost 最新版本信息..."
 
-    version=$(curl -fsSL --connect-timeout 8 "https://api.github.com/repos/go-gost/gost/releases/latest" \
-        | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/' | head -n1)
+    if [ "$USE_MIRROR" = "Y" ]; then
+        info "使用国内 GitHub 镜像下载 Gost: $GH_PROXY"
+        api_url="${GH_PROXY}https://api.github.com/repos/go-gost/gost/releases/latest"
+    else
+        api_url="https://api.github.com/repos/go-gost/gost/releases/latest"
+    fi
+
+    version_json=$(curl -fsSL --connect-timeout 8 "$api_url" 2>/dev/null || true)
+    version=$(echo "$version_json" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/' | head -n1)
+
+    # 镜像获取版本失败时尝试直连
+    if [ -z "$version" ] && [ "$USE_MIRROR" = "Y" ]; then
+        warn "镜像获取版本信息失败，尝试直连 GitHub..."
+        version=$(curl -fsSL --connect-timeout 8 "https://api.github.com/repos/go-gost/gost/releases/latest" 2>/dev/null \
+            | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/' | head -n1)
+    fi
 
     if [ -z "$version" ]; then
         warn "获取 GitHub 最新版本失败，将使用预设版本 v${FALLBACK_VERSION}"
@@ -112,13 +129,31 @@ download_gost() {
         info "获取到最新版本: v${version}"
     fi
 
-    url="https://github.com/go-gost/gost/releases/download/v${version}/gost_${version}_linux_${arch}.tar.gz"
+    raw_url="https://github.com/go-gost/gost/releases/download/v${version}/gost_${version}_linux_${arch}.tar.gz"
+    if [ "$USE_MIRROR" = "Y" ]; then
+        url="${GH_PROXY}${raw_url}"
+    else
+        url="$raw_url"
+    fi
     tmp_tar="/tmp/gost_${version}.tar.gz"
 
     info "正在下载: $url"
     if ! wget -O "$tmp_tar" "$url"; then
         rm -f "$tmp_tar"
-        error "下载 Gost 失败，请检查 VPS 网络连接（是否能访问 GitHub）。"
+        if [ "$USE_MIRROR" = "Y" ]; then
+            warn "镜像下载失败，尝试直连 GitHub..."
+            if ! wget -O "$tmp_tar" "$raw_url"; then
+                rm -f "$tmp_tar"
+                error "下载 Gost 失败，请检查 VPS 网络连接（是否能访问 GitHub 或镜像）。"
+            fi
+        else
+            error "下载 Gost 失败，请检查 VPS 网络连接（是否能访问 GitHub）。"
+        fi
+    fi
+
+    if ! tar -tzf "$tmp_tar" >/dev/null 2>&1; then
+        rm -f "$tmp_tar"
+        error "下载的压缩包无效（可能被镜像返回了错误页面），请重试。"
     fi
 
     mkdir -p "$GOST_DIR"
@@ -277,6 +312,12 @@ install_server() {
     read -rp "6. 客户端虚拟网卡 IP [默认 192.168.123.2]: " CLIENT_TUN_IP
     CLIENT_TUN_IP=${CLIENT_TUN_IP:-192.168.123.2}
 
+    read -rp "7. 是否使用国内 GitHub 镜像下载 Gost (y/N) [默认 N]: " USE_MIRROR
+    case "$USE_MIRROR" in
+        y|Y|yes|YES) USE_MIRROR="Y" ;;
+        *) USE_MIRROR="N" ;;
+    esac
+
     echo ""
     install_deps
     enable_ip_forward
@@ -295,6 +336,11 @@ install_server() {
     echo -e "BT 穿透端口   : ${CYAN}${BT_PORT}${NC} (TCP/UDP -> ${CLIENT_TUN_IP}:${BT_PORT})"
     echo -e "隧道 WSS 端口 : ${CYAN}${TUN_WSS_PORT}${NC} (TCP)"
     echo -e "SOCKS5 端口   : ${CYAN}${SOCKS_WSS_PORT}${NC} (TCP)"
+    if [ "$USE_MIRROR" = "Y" ]; then
+        echo -e "下载镜像      : ${CYAN}${GH_PROXY}${NC}"
+    else
+        echo -e "下载镜像      : 未启用（直连 GitHub）"
+    fi
     echo -e "虚拟网段      : 服务端 ${SERVER_TUN_IP}/24 <-> 客户端 ${CLIENT_TUN_IP}/24"
     echo ""
     echo -e "${YELLOW}[重要提醒]${NC} 如果你的 VPS 服务商（如阿里云/腾讯云/Oracle/AWS 等）有"
