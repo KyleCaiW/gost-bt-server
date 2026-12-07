@@ -4,9 +4,18 @@
 
 VPS 需要有公网 IP、root 权限、systemd 和 TUN/TAP 支持。
 
-## 用法
+## 一键安装
+
+在 VPS 上以 root 运行以下命令：
 
 ```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/KyleCaiW/gost-bt-server/main/gost-bt-server.sh)"
+```
+
+也可以先下载脚本再运行：
+
+```bash
+curl -fsSL -o gost-bt-server.sh https://raw.githubusercontent.com/KyleCaiW/gost-bt-server/main/gost-bt-server.sh
 sudo bash gost-bt-server.sh
 ```
 

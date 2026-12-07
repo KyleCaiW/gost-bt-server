@@ -25,7 +25,7 @@ error() { echo -e "${RED}[错误]${NC} $1"; exit 1; }
 
 check_root() {
     if [ "$EUID" -ne 0 ]; then
-        error "请使用 root 权限运行此脚本（例如: sudo bash $0）"
+        error "请使用 root 权限运行此脚本"
     fi
 }
 
