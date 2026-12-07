@@ -15,6 +15,9 @@ FALLBACK_VERSION="3.3.3"
 # 国内 GitHub 镜像（仅用于下载 gost 二进制）
 GH_PROXY="https://gh-proxy.org/"
 USE_MIRROR="N"
+# 是否启用电驴 (eMule) 支持（独立端口，需要 DNAT + 出站 MASQUERADE）
+USE_EDONKEY="N"
+EDONKEY_PORT="6667"
 
 # 颜色输出
 RED='\033[0;31m'
@@ -204,8 +207,13 @@ create_firewall_script() {
     local tun_wss_port="$2"
     local socks_wss_port="$3"
     local client_ip="$4"
+    local edonkey_port="$5"
 
     info "生成防火墙管理脚本: $FW_SCRIPT"
+    # 重新配置前先移除旧规则，避免端口/电驴规则残留
+    if [ -f "$FW_SCRIPT" ]; then
+        "$FW_SCRIPT" stop >/dev/null 2>&1 || true
+    fi
     cat > "$FW_SCRIPT" <<EOF
 #!/bin/bash
 ACTION="\$1"
@@ -213,6 +221,8 @@ BT_PORT="${bt_port}"
 TUN_WSS_PORT="${tun_wss_port}"
 SOCKS_WSS_PORT="${socks_wss_port}"
 CLIENT_IP="${client_ip}"
+EDONKEY_ENABLED="${USE_EDONKEY}"
+EDONKEY_PORT="${edonkey_port}"
 
 add_rule() {
     local table="\$1"
@@ -242,6 +252,11 @@ case "\$ACTION" in
         add_rule "" FORWARD -s "\$CLIENT_IP" -j ACCEPT
         add_rule "" INPUT -p tcp --dport "\$TUN_WSS_PORT" -j ACCEPT
         add_rule "" INPUT -p tcp --dport "\$SOCKS_WSS_PORT" -j ACCEPT
+        if [ "\$EDONKEY_ENABLED" = "Y" ]; then
+            add_rule nat PREROUTING -p tcp --dport "\$EDONKEY_PORT" -j DNAT --to-destination "\${CLIENT_IP}:\${EDONKEY_PORT}"
+            add_rule nat PREROUTING -p udp --dport "\$EDONKEY_PORT" -j DNAT --to-destination "\${CLIENT_IP}:\${EDONKEY_PORT}"
+            add_rule nat POSTROUTING -s "\$CLIENT_IP" ! -o tun+ -j MASQUERADE
+        fi
         ;;
     stop)
         del_rule nat PREROUTING -p tcp --dport "\$BT_PORT" -j DNAT --to-destination "\${CLIENT_IP}:\${BT_PORT}"
@@ -250,6 +265,11 @@ case "\$ACTION" in
         del_rule "" FORWARD -s "\$CLIENT_IP" -j ACCEPT
         del_rule "" INPUT -p tcp --dport "\$TUN_WSS_PORT" -j ACCEPT
         del_rule "" INPUT -p tcp --dport "\$SOCKS_WSS_PORT" -j ACCEPT
+        if [ "\$EDONKEY_ENABLED" = "Y" ]; then
+            del_rule nat PREROUTING -p tcp --dport "\$EDONKEY_PORT" -j DNAT --to-destination "\${CLIENT_IP}:\${EDONKEY_PORT}"
+            del_rule nat PREROUTING -p udp --dport "\$EDONKEY_PORT" -j DNAT --to-destination "\${CLIENT_IP}:\${EDONKEY_PORT}"
+            del_rule nat POSTROUTING -s "\$CLIENT_IP" ! -o tun+ -j MASQUERADE
+        fi
         ;;
     *)
         echo "Usage: \$0 {start|stop}"
@@ -266,6 +286,10 @@ EOF
         firewall-cmd --permanent --add-port="${socks_wss_port}/tcp" >/dev/null 2>&1 || true
         firewall-cmd --permanent --add-port="${bt_port}/tcp" >/dev/null 2>&1 || true
         firewall-cmd --permanent --add-port="${bt_port}/udp" >/dev/null 2>&1 || true
+        if [ "$USE_EDONKEY" = "Y" ]; then
+            firewall-cmd --permanent --add-port="${edonkey_port}/tcp" >/dev/null 2>&1 || true
+            firewall-cmd --permanent --add-port="${edonkey_port}/udp" >/dev/null 2>&1 || true
+        fi
         firewall-cmd --permanent --zone=trusted --add-source="${client_ip}" >/dev/null 2>&1 || true
         firewall-cmd --reload >/dev/null 2>&1 || true
     fi
@@ -277,6 +301,10 @@ EOF
         ufw allow "${socks_wss_port}/tcp" >/dev/null 2>&1 || true
         ufw allow "${bt_port}/tcp" >/dev/null 2>&1 || true
         ufw allow "${bt_port}/udp" >/dev/null 2>&1 || true
+        if [ "$USE_EDONKEY" = "Y" ]; then
+            ufw allow "${edonkey_port}/tcp" >/dev/null 2>&1 || true
+            ufw allow "${edonkey_port}/udp" >/dev/null 2>&1 || true
+        fi
         ufw route allow from "$client_ip" >/dev/null 2>&1 || true
         ufw route allow to "$client_ip" >/dev/null 2>&1 || true
     fi
@@ -347,11 +375,20 @@ install_server() {
         *) USE_MIRROR="N" ;;
     esac
 
+    read -rp "8. 是否启用电驴 (eMule) 支持 (y/N) [默认 N]: " USE_EDONKEY
+    case "$USE_EDONKEY" in
+        y|Y|yes|YES) USE_EDONKEY="Y" ;;
+        *) USE_EDONKEY="N" ;;
+    esac
+
+    read -rp "9. 电驴 TCP/UDP 监听端口 [默认 6667]: " EDONKEY_PORT
+    EDONKEY_PORT=${EDONKEY_PORT:-6667}
+
     echo ""
     install_deps
     enable_ip_forward
     download_gost
-    create_firewall_script "$BT_PORT" "$TUN_WSS_PORT" "$SOCKS_WSS_PORT" "$CLIENT_TUN_IP"
+    create_firewall_script "$BT_PORT" "$TUN_WSS_PORT" "$SOCKS_WSS_PORT" "$CLIENT_TUN_IP" "$EDONKEY_PORT"
     create_systemd_service "$TUN_UDP_PORT" "$SERVER_TUN_IP" "$TUN_WSS_PORT" "$SOCKS_WSS_PORT"
 
     local pub_ip
@@ -370,13 +407,28 @@ install_server() {
     else
         echo -e "下载镜像      : 未启用（直连 GitHub）"
     fi
+    if [ "$USE_EDONKEY" = "Y" ]; then
+        echo -e "电驴 (eMule)  : ${CYAN}已启用${NC}（TCP/UDP ${EDONKEY_PORT} -> ${CLIENT_TUN_IP}:${EDONKEY_PORT}）"
+    else
+        echo -e "电驴 (eMule)  : 未启用"
+    fi
     echo -e "虚拟网段      : 服务端 ${SERVER_TUN_IP}/24 <-> 客户端 ${CLIENT_TUN_IP}/24"
     echo ""
     echo -e "${YELLOW}[重要提醒]${NC} 如果你的 VPS 服务商（如阿里云/腾讯云/Oracle/AWS 等）有"
     echo -e "「安全组 / 云防火墙」，请在网页控制台放行以下端口："
-    echo -e "  - TCP: ${TUN_WSS_PORT}, ${SOCKS_WSS_PORT}, ${BT_PORT}"
-    echo -e "  - UDP: ${BT_PORT}"
+    if [ "$USE_EDONKEY" = "Y" ]; then
+        echo -e "  - TCP: ${TUN_WSS_PORT}, ${SOCKS_WSS_PORT}, ${BT_PORT}, ${EDONKEY_PORT}"
+        echo -e "  - UDP: ${BT_PORT}, ${EDONKEY_PORT}"
+    else
+        echo -e "  - TCP: ${TUN_WSS_PORT}, ${SOCKS_WSS_PORT}, ${BT_PORT}"
+        echo -e "  - UDP: ${BT_PORT}"
+    fi
     echo ""
+    if [ "$USE_EDONKEY" = "Y" ]; then
+        echo -e "${YELLOW}[电驴提醒]${NC} 客户端 eMule 的 TCP/UDP 端口请设为 ${EDONKEY_PORT}；"
+        echo -e "BT 使用 ${BT_PORT}，两者端口不同，可同时使用。"
+        echo ""
+    fi
     echo -e "${CYAN}后续配置 Windows 客户端时，对应参考命令如下：${NC}"
     echo -e "  SOCKS5: gost.exe -L socks5://:5522?udp=true -F \"socks5+wss://${pub_ip}:${SOCKS_WSS_PORT}?notls=true&bypass=~0.0.0.0/0\""
     echo -e "  TUN   : gost.exe -L=\"tun://:0/:${TUN_UDP_PORT}?net=${CLIENT_TUN_IP}/24&name=gost_tun\" -F relay+wss://${pub_ip}:${TUN_WSS_PORT}"
