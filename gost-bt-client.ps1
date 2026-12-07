@@ -367,7 +367,7 @@ function Invoke-Uninstall {
     $cfg = Get-SavedConfig
     $dir = if ($cfg) { $cfg.InstallDir } else { Read-Default "请输入当初的安装目录" $ScriptRoot }
 
-    Write-Warn "即将停止并卸载 Gost 服务，清理防火墙规则与安装目录 ($dir)..."
+    Write-Warn "即将停止并卸载 Gost 服务，清理服务、防火墙规则与脚本生成的文件（保留 gost.exe 等用户文件）..."
     Remove-SvcIfExists "gosttun" (Join-Path $dir "gost-tun.exe")
     Remove-SvcIfExists "gostsocks" (Join-Path $dir "gost-socks5.exe")
 
@@ -376,10 +376,21 @@ function Invoke-Uninstall {
     }
     Get-NetFirewallRule -DisplayName "GostBT_*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
 
-    if (Test-Path $dir) { Remove-Item -Path $dir -Recurse -Force -ErrorAction SilentlyContinue }
+    # 只删除脚本生成的文件，保留 gost.exe、wintun.dll、WinSW.exe 等用户文件
+    $generatedFiles = @(
+        "gost-socks5.exe", "gost-tun.exe",
+        "gost-socks5.xml", "gost-tun.xml",
+        "run-tun.ps1",
+        "debug-socks5.cmd", "debug-tun.cmd",
+        "tun.pid"
+    )
+    foreach ($name in $generatedFiles) {
+        $p = Join-Path $dir $name
+        if (Test-Path $p) { Remove-Item -Path $p -Force -ErrorAction SilentlyContinue }
+    }
     if (Test-Path $MetaDir) { Remove-Item -Path $MetaDir -Recurse -Force -ErrorAction SilentlyContinue }
 
-    Write-Info "Windows 客户端已彻底卸载清理！"
+    Write-Info "Windows 客户端服务已卸载，用户文件已保留。"
 }
 
 # 主菜单循环
@@ -396,7 +407,7 @@ while ($true) {
     Write-Host "  2. 启动穿透服务 (net start gostsocks & gosttun)"
     Write-Host "  3. 停止穿透服务 (net stop gosttun & gostsocks)"
     Write-Host "  4. 查看服务状态、路由表与 Ping 连通性"
-    Write-Host "  5. 卸载服务并清理所有文件"
+    Write-Host "  5. 卸载服务（保留 gost 等用户文件）"
     Write-Host "  0. 退出"
     Write-Host "============================================" -ForegroundColor Cyan
 
