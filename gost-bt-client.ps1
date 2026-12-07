@@ -229,12 +229,23 @@ function Start-GostServices($cfg) {
     Show-Status $cfg
 }
 
+function Remove-TunnelRoute($clientIp) {
+    if ([string]::IsNullOrWhiteSpace($clientIp)) { return }
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "SilentlyContinue"
+    try {
+        & route delete 0.0.0.0 mask 0.0.0.0 $clientIp 2>&1 | Out-Null
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
 function Stop-GostServices($cfg) {
     Write-Info "正在停止 gosttun 与 gostsocks 服务..."
     Stop-Service -Name "gosttun" -Force -ErrorAction SilentlyContinue
     Stop-Service -Name "gostsocks" -Force -ErrorAction SilentlyContinue
     if ($cfg -and $cfg.ClientTunIp) {
-        & route delete 0.0.0.0 mask 0.0.0.0 $cfg.ClientTunIp 2>&1 | Out-Null
+        Remove-TunnelRoute $cfg.ClientTunIp
     }
     Write-Info "服务已停止。"
 }
@@ -361,7 +372,7 @@ function Invoke-Uninstall {
     Remove-SvcIfExists "gostsocks" (Join-Path $dir "gost-socks5.exe")
 
     if ($cfg -and $cfg.ClientTunIp) {
-        & route delete 0.0.0.0 mask 0.0.0.0 $cfg.ClientTunIp 2>&1 | Out-Null
+        Remove-TunnelRoute $cfg.ClientTunIp
     }
     Get-NetFirewallRule -DisplayName "GostBT_*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
 
