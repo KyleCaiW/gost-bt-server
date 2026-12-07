@@ -55,6 +55,12 @@ sudo bash gost-bt-server.sh
 sudo bash gost-bt-server.sh --uninstall
 ```
 
+会停止并移除 systemd 服务、清理防火墙规则，但保留 `/usr/local/bin/gost/gost` 二进制和版本记录，方便以后快速重装。如需彻底删除：
+
+```bash
+sudo rm -rf /usr/local/bin/gost
+```
+
 ## 常用命令
 
 ```bash

@@ -385,7 +385,7 @@ install_server() {
 }
 
 uninstall_server() {
-    warn "即将停止 Gost 服务并清理相关配置与防火墙规则..."
+    warn "即将停止 Gost 服务并清理服务与防火墙配置（保留 gost 二进制）..."
     if [ -f "$FW_SCRIPT" ]; then
         "$FW_SCRIPT" stop || true
     fi
@@ -393,9 +393,14 @@ uninstall_server() {
     systemctl disable gost 2>/dev/null || true
     rm -f "$SERVICE_FILE"
     systemctl daemon-reload
-    rm -rf "$GOST_DIR"
+    # 保留 gost 二进制和版本记录，仅删除生成的防火墙脚本与系统配置
+    rm -f "$FW_SCRIPT"
     rm -f "$SYSCTL_FILE"
-    info "Gost 服务端已彻底卸载清理！"
+    if [ -x "$GOST_BIN" ]; then
+        info "Gost 服务端已卸载，gost 二进制保留在 $GOST_BIN"
+    else
+        warn "Gost 服务端已卸载（未找到 $GOST_BIN）"
+    fi
 }
 
 show_status() {
@@ -424,7 +429,7 @@ echo -e "${CYAN}   Gost BT 内网穿透 - Linux 服务端部署工具  ${NC}"
 echo -e "${CYAN}============================================${NC}"
 echo "  1. 安装 / 重新配置 Gost 服务端"
 echo "  2. 查看运行状态与防火墙规则"
-echo "  3. 卸载并清理 Gost 服务端"
+echo "  3. 卸载服务（保留 gost 二进制）"
 echo "  0. 退出"
 echo -e "${CYAN}============================================${NC}"
 read -rp "请输入选项 [0-3]: " choice
