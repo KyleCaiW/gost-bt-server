@@ -156,11 +156,21 @@ download_gost() {
         error "下载的压缩包无效（可能被镜像返回了错误页面），请重试。"
     fi
 
-    mkdir -p "$GOST_DIR"
+    # 兼容 /usr/local/bin/gost 已作为普通文件存在的情况（旧版 gost 二进制）
+    if [ -e "$GOST_DIR" ] && [ ! -d "$GOST_DIR" ]; then
+        local backup="${GOST_DIR}.bak.$(date +%Y%m%d%H%M%S)"
+        warn "检测到 ${GOST_DIR} 是普通文件（可能是旧版 gost 二进制），已备份为 ${backup}"
+        mv "$GOST_DIR" "$backup" || error "备份 ${GOST_DIR} 失败，请手动处理后重试。"
+    fi
+
+    mkdir -p "$GOST_DIR" || error "创建目录 ${GOST_DIR} 失败"
     # 如果正在运行则先停止，避免文本文件忙报错
     systemctl stop gost 2>/dev/null || true
 
-    tar -xzvf "$tmp_tar" -C "$GOST_DIR" >/dev/null
+    if ! tar -xzf "$tmp_tar" -C "$GOST_DIR" >/dev/null; then
+        rm -f "$tmp_tar"
+        error "解压 Gost 失败，请检查压缩包是否完整。"
+    fi
     rm -f "$tmp_tar"
 
     if [ ! -f "$GOST_BIN" ]; then
