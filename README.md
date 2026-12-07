@@ -65,11 +65,17 @@ systemctl restart gost       # 重启服务
 
 ## Windows 客户端
 
-Windows 客户端不自动下载 gost，需要手动准备：
+客户端完全离线：不下载任何文件，需要手动准备以下文件，全部放在同一目录：
 
-1. 从 [gost Releases](https://github.com/go-gost/gost/releases) 下载 Windows 版 zip（如 `gost_3.x_windows_amd64.zip`）并解压
-2. 将 [gost-bt-client.bat](https://github.com/KyleCaiW/gost-bt-server/raw/main/gost-bt-client.bat) 放入解压后的文件夹（与 `gost.exe` 同级）
-3. 双击运行 `gost-bt-client.bat`，脚本会自动请求管理员权限
+| 文件 | 来源 |
+| --- | --- |
+| `gost.exe` | [gost Releases](https://github.com/go-gost/gost/releases) 的 Windows zip |
+| `wintun.dll` | [wintun.net](https://www.wintun.net/) 的 wintun-0.14.1.zip（按架构选 `bin/amd64`、`bin/x86` 或 `bin/arm64`） |
+| `WinSW-x64.exe` | [winsw Releases](https://github.com/winsw/winsw/releases)（32 位系统用 `WinSW-x86.exe`） |
+| `gost-bt-client.bat` | 本仓库 |
+| `gost-bt-client.ps1` | 本仓库 |
+
+放置好后双击 `gost-bt-client.bat`，脚本会自动请求管理员权限。`gost-bt-client.ps1` 必须与 BAT 在同一目录。
 
 菜单选项：
 
@@ -81,9 +87,9 @@ Windows 客户端不自动下载 gost，需要手动准备：
 | `4` | 查看服务状态、路由表与连通性 |
 | `5` | 卸载服务并清理文件 |
 
-安装时按提示填写与服务端对应的 IP、端口和虚拟网卡 IP。安装目录默认是脚本所在目录（即 gost 解压目录）。第 11 项可填 GitHub 加速前缀（如 `https://gh-proxy.org/`，仅用于下载 WinSW），直连直接回车。
+安装时按提示填写与服务端对应的 IP、端口和虚拟网卡 IP。安装目录默认是 BAT 所在目录，脚本会自动识别同目录下的 `gost.exe`、`wintun.dll`、`WinSW-x64.exe`（或 `WinSW-x86.exe`），全程不联网。
 
-`wintun.dll` 与 `WinSW.exe` 仍由脚本自动下载；服务配置和调试脚本生成在安装目录，并注册 `gostsocks`、`gosttun` 两个 Windows 服务。
+该版本去除了自动下载和「内嵌脚本释放到临时目录执行」的写法，以降低杀毒软件误报；若仍被拦截，请向火绒提交误报或将文件加入信任区。
 
 比特彗星 / qBittorrent 设置：
 
