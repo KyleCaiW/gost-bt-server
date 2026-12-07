@@ -43,7 +43,7 @@ sudo bash gost-bt-server.sh
 
 选择 `y` 时通过 `https://gh-proxy.org/` 下载 gost（仅影响 gost 二进制及版本查询），默认直连 GitHub。
 
-重复运行安装时，若已安装最新版本则跳过下载，不会反复下载（版本记录在 `/usr/local/bin/gost/.version`）。
+重复运行安装时，若已安装最新版本则跳过下载，不会反复下载（优先读取 `/usr/local/bin/gost/.version`，没有该文件时直接执行 `gost -V` 识别版本）。
 
 脚本会自动下载 gost、开启 IP 转发、配置 iptables/firewalld/ufw，并注册 `gost` systemd 服务。
 

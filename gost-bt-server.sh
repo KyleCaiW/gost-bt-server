@@ -125,6 +125,11 @@ download_gost() {
 
     installed_version=$(cat "$VERSION_FILE" 2>/dev/null || true)
 
+    # 旧版安装可能没有 .version 文件，直接读取已安装二进制的版本
+    if [ -z "$installed_version" ] && [ -x "$GOST_BIN" ]; then
+        installed_version=$("$GOST_BIN" -V 2>/dev/null | sed -nE 's/^gost v?([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n1)
+    fi
+
     if [ -n "$version" ]; then
         info "获取到最新版本: v${version}"
         # 已是最新版本则跳过下载
