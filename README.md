@@ -1,6 +1,6 @@
 # gost-bt-server
 
-用 [gost](https://github.com/go-gost/gost) 搭建 BT 内网穿透服务端的一键部署脚本。
+用 [gost](https://github.com/go-gost/gost) 搭建 BT 内网穿透的一键部署脚本（Linux 服务端 + Windows 客户端）。
 
 VPS 需要有公网 IP、root 权限、systemd 和 TUN/TAP 支持。
 
@@ -62,3 +62,27 @@ systemctl status gost        # 查看服务状态
 journalctl -u gost -f        # 实时日志
 systemctl restart gost       # 重启服务
 ```
+
+## Windows 客户端
+
+下载 [gost-bt-client.bat](https://github.com/KyleCaiW/gost-bt-server/raw/main/gost-bt-client.bat) 后双击运行，脚本会自动请求管理员权限。
+
+菜单选项：
+
+| 选项 | 说明 |
+| --- | --- |
+| `1` | 安装 / 重新配置客户端并注册服务 |
+| `2` | 启动穿透服务 |
+| `3` | 停止穿透服务 |
+| `4` | 查看服务状态、路由表与连通性 |
+| `5` | 卸载服务并清理文件 |
+
+安装时按提示填写与服务端对应的 IP、端口和虚拟网卡 IP。第 11 项可填 GitHub 加速前缀（如 `https://gh-proxy.org/`），直连直接回车。
+
+安装后会在 `C:\GostBT` 生成 `gost.exe`、`wintun.dll` 和 WinSW 服务配置，注册 `gostsocks`、`gosttun` 两个 Windows 服务。
+
+比特彗星 / qBittorrent 设置：
+
+- 监听端口：与服务端 BT 转发端口一致（默认 6666）
+- 代理类型：SOCKS5，地址 `127.0.0.1:5522`（以安装时填写为准）
+- 勾选「使用代理端口转发检测」和「使用代理连接 tracker」
