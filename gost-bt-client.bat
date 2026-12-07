@@ -94,30 +94,19 @@ function Install-Binaries($installDir, $mirrorPrefix) {
     New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
 
     try {
-        # 1. Gost
+        # 1. Gost（使用用户自行下载并解压的 gost.exe，不由脚本下载）
         $gostExe = Join-Path $installDir "gost.exe"
         if (-not (Test-Path $gostExe)) {
-            $gostUrl = $null
-            try {
-                Write-Info "正在获取 Gost 最新版本..."
-                $rel = Invoke-RestMethod "https://api.github.com/repos/go-gost/gost/releases/latest" -TimeoutSec 10
-                $asset = $rel.assets | Where-Object { $_.name -match "^gost_[\d\.]+_windows_$($arch.gost)\.zip$" } | Select-Object -First 1
-                if ($asset) { $gostUrl = $asset.browser_download_url }
-            } catch {
-                Write-Warn "GitHub API 访问受限，将使用预设稳定版本 v3.3.0"
+            $scriptDir = if ($env:BAT_SELF) { Split-Path -Parent $env:BAT_SELF } else { (Get-Location).Path }
+            $scriptGost = Join-Path $scriptDir "gost.exe"
+            if (Test-Path $scriptGost) {
+                Copy-Item $scriptGost -Destination $gostExe -Force
+                Write-Info "已使用脚本所在目录中的 gost.exe。"
+            } else {
+                throw "未找到 gost.exe。请先下载 gost Windows 版并解压，将本脚本放入解压目录后再运行。"
             }
-            if (-not $gostUrl) {
-                $gostUrl = "https://github.com/go-gost/gost/releases/download/v3.3.0/gost_3.3.0_windows_$($arch.gost).zip"
-            }
-            $zipPath = Join-Path $tmpDir "gost.zip"
-            Download-FileWithProgress ($mirrorPrefix + $gostUrl) $zipPath
-            $extDir = Join-Path $tmpDir "gost_ext"
-            Expand-Archive -Path $zipPath -DestinationPath $extDir -Force
-            $found = Get-ChildItem -Path $extDir -Filter "gost.exe" -Recurse | Select-Object -First 1
-            if (-not $found) { throw "解压 gost.zip 后未找到 gost.exe" }
-            Copy-Item $found.FullName -Destination $gostExe -Force
         } else {
-            Write-Info "检测到已存在 gost.exe，跳过下载。"
+            Write-Info "检测到已存在 gost.exe，跳过。"
         }
 
         # 2. Wintun
@@ -310,7 +299,8 @@ function Show-Status($cfg) {
 
 function Invoke-Install {
     $old = Get-SavedConfig
-    $defDir   = if ($old) { $old.InstallDir } else { "C:\GostBT" }
+    $scriptDir = if ($env:BAT_SELF) { Split-Path -Parent $env:BAT_SELF } else { (Get-Location).Path }
+    $defDir   = if ($old) { $old.InstallDir } else { $scriptDir }
     $defIp    = if ($old) { $old.ServerIp } else { "" }
     $defTunW  = if ($old) { $old.TunWssPort } else { "8443" }
     $defSocksW= if ($old) { $old.SocksWssPort } else { "7080" }
@@ -322,7 +312,8 @@ function Invoke-Install {
 
     Write-Host ""
     Write-Host "=== 配置 Gost Windows 客户端（直接回车使用默认值）===" -ForegroundColor Cyan
-    $installDir = Read-Default "1. 安装目录（建议不含中文和空格）" $defDir
+    Write-Host "提示: 请先下载 gost Windows 版并解压，将本脚本放入解压目录后运行。" -ForegroundColor DarkGray
+    $installDir = Read-Default "1. 安装目录（默认脚本所在目录，需包含 gost.exe）" $defDir
     do {
         $serverIp = Read-Host "2. Linux 服务端公网 IP 或域名$(if($defIp){" [默认 $defIp]"})"
         if ([string]::IsNullOrWhiteSpace($serverIp)) { $serverIp = $defIp }
@@ -340,7 +331,7 @@ function Invoke-Install {
     $modeChoice = Read-Default "10. 服务启动模式 (1=手动按需启动, 2=开机自动启动)" "1"
     $startMode = if ($modeChoice -eq "2") { "Automatic" } else { "Manual" }
 
-    $mirror = Read-Host "11. GitHub 加速前缀（国内慢可填如 https://ghfast.top/ ，直连请直接回车）"
+    $mirror = Read-Host "11. GitHub 加速前缀（用于下载 WinSW，国内慢可填如 https://gh-proxy.org/ ，直连请直接回车）"
     if (-not [string]::IsNullOrWhiteSpace($mirror)) {
         $mirror = $mirror.Trim().TrimEnd('/') + "/"
     } else {
@@ -408,7 +399,8 @@ function Invoke-Install {
 
 function Invoke-Uninstall {
     $cfg = Get-SavedConfig
-    $dir = if ($cfg) { $cfg.InstallDir } else { Read-Default "请输入当初的安装目录" "C:\GostBT" }
+    $scriptDir = if ($env:BAT_SELF) { Split-Path -Parent $env:BAT_SELF } else { (Get-Location).Path }
+    $dir = if ($cfg) { $cfg.InstallDir } else { Read-Default "请输入当初的安装目录" $scriptDir }
 
     Write-Warn "即将停止并卸载 Gost 服务，清理防火墙规则与安装目录 ($dir)..."
     Remove-SvcIfExists "gosttun" (Join-Path $dir "gost-tun.exe")
