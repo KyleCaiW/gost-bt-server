@@ -1,0 +1,50 @@
+# gost-bt-server
+
+用 [gost](https://github.com/go-gost/gost) 搭建 BT 内网穿透服务端的一键部署脚本。
+
+VPS 需要有公网 IP、root 权限、systemd 和 TUN/TAP 支持。
+
+## 用法
+
+```bash
+sudo bash gost-bt-server.sh
+```
+
+运行后按提示选择：
+
+| 选项 | 说明 |
+| --- | --- |
+| `1` | 安装 / 重新配置服务端 |
+| `2` | 查看服务状态与防火墙规则 |
+| `3` | 卸载并清理 |
+
+## 安装时填写的参数
+
+直接回车即使用默认值：
+
+| 参数 | 默认值 |
+| --- | --- |
+| BT 转发端口 (TCP+UDP) | 6666 |
+| TUN 隧道 WSS 端口 | 8443 |
+| SOCKS5 WSS 端口 | 7080 |
+| TUN 内部 UDP 端口 | 8421 |
+| 服务端虚拟 IP | 192.168.123.1 |
+| 客户端虚拟 IP | 192.168.123.2 |
+
+脚本会自动下载 gost、开启 IP 转发、配置 iptables/firewalld/ufw，并注册 `gost` systemd 服务。
+
+安装完成后记得在 VPS 商家控制台的安全组中放行对应端口。
+
+## 卸载
+
+```bash
+sudo bash gost-bt-server.sh --uninstall
+```
+
+## 常用命令
+
+```bash
+systemctl status gost        # 查看服务状态
+journalctl -u gost -f        # 实时日志
+systemctl restart gost       # 重启服务
+```
