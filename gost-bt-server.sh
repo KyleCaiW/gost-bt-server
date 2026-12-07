@@ -17,7 +17,7 @@ GH_PROXY="https://gh-proxy.org/"
 USE_MIRROR="N"
 # 是否启用电驴 (eMule) 支持（独立端口，需要 DNAT + 出站 MASQUERADE）
 USE_EDONKEY="N"
-EDONKEY_PORT="6667"
+EDONKEY_PORT="22224"
 
 # 颜色输出
 RED='\033[0;31m'
@@ -381,8 +381,8 @@ install_server() {
         *) USE_EDONKEY="N" ;;
     esac
 
-    read -rp "9. 电驴 TCP/UDP 监听端口 [默认 6667]: " EDONKEY_PORT
-    EDONKEY_PORT=${EDONKEY_PORT:-6667}
+    read -rp "9. 电驴 TCP/UDP 监听端口 [默认 22224]: " EDONKEY_PORT
+    EDONKEY_PORT=${EDONKEY_PORT:-22224}
 
     echo ""
     install_deps

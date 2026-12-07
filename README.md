@@ -41,7 +41,7 @@ sudo bash gost-bt-server.sh
 | 客户端虚拟 IP | 192.168.123.2 |
 | 使用国内 GitHub 镜像下载 gost | N |
 | 启用电驴 (eMule) 支持 | N |
-| 电驴 TCP/UDP 端口 | 6667 |
+| 电驴 TCP/UDP 端口 | 22224 |
 
 选择 `y` 时通过 `https://gh-proxy.org/` 下载 gost（仅影响 gost 二进制及版本查询），默认直连 GitHub。
 
@@ -51,13 +51,13 @@ sudo bash gost-bt-server.sh
 
 ```bash
 # 入站：电驴端口转发到客户端
-iptables -t nat -A PREROUTING -p tcp --dport 6667 -j DNAT --to-destination <客户端虚拟 IP>:6667
-iptables -t nat -A PREROUTING -p udp --dport 6667 -j DNAT --to-destination <客户端虚拟 IP>:6667
+iptables -t nat -A PREROUTING -p tcp --dport 22224 -j DNAT --to-destination <客户端虚拟 IP>:22224
+iptables -t nat -A PREROUTING -p udp --dport 22224 -j DNAT --to-destination <客户端虚拟 IP>:22224
 # 出站：源地址伪装，让电驴主动连接外网节点
 iptables -t nat -A POSTROUTING -s <客户端虚拟 IP> ! -o tun+ -j MASQUERADE
 ```
 
-客户端 eMule 的 TCP/UDP 端口都设为 6667。BT 仍使用 6666，两者端口不同，可同时使用。
+客户端 eMule 的 TCP/UDP 端口都设为 22224。BT 仍使用 6666，两者端口不同，可同时使用。
 
 脚本会自动下载 gost、开启 IP 转发、配置 iptables/firewalld/ufw，并注册 `gost` systemd 服务。
 
@@ -119,4 +119,4 @@ systemctl restart gost       # 重启服务
 - 代理类型：SOCKS5，地址 `127.0.0.1:5522`（以安装时填写为准）
 - 勾选「使用代理端口转发检测」和「使用代理连接 tracker」
 
-电驴 (eMule)：TCP/UDP 端口都设为 `6667`，并在 Windows 防火墙中放行该端口（或允许 eMule 通过防火墙）。服务端安装时需启用第 8 项。
+电驴 (eMule)：TCP/UDP 端口都设为 `22224`，并在 Windows 防火墙中放行该端口（或允许 eMule 通过防火墙）。服务端安装时需启用第 8 项。
